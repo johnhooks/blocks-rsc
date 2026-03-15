@@ -1,8 +1,9 @@
 # Worker-Based Block Rendering
 
-**Status**: Future Phase (Phase 3)
-**Prerequisites**: Phase 1 (RSC + Gutenberg) must be proven first
-**Last Updated**: 2025-10-31
+**Status**: Core Architecture (Phase 1)
+**Last Updated**: 2026-03-14
+
+> **Note**: The worker is now the core architecture, not a future optimization. React Router v7 runs entirely in the worker. Loaders call RPC to the main process for data. See `architecture.md` for the current design. This document retains the original worker pool, streaming, and plugin sandboxing details which remain relevant for scaling and security.
 
 ---
 

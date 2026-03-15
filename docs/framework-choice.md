@@ -1,43 +1,54 @@
-# Framework Choice: React RSC via React Router v7
+# Framework Choice: React Router v7 in a Deno Worker
 
 **Date**: 2026-03-14
 **Status**: Accepted
 
 ## Decision
 
-Use React 19 + React Router v7 with RSC as the rendering foundation.
+React 19 + React Router v7 with RSC, running entirely inside a Deno Worker. The main Deno process handles HTTP, database, and auth. React Router handles routing, data loading, and rendering in the worker.
 
-## Context
+## Why React Router in a Worker
 
-Evaluated Svelte/SvelteKit, SolidJS/SolidStart, Astro, Qwik, and Web Components against React RSC. The core problem is block composition — blocks nest arbitrarily, and interactive blocks can wrap server-rendered blocks which wrap static blocks.
+React Router wants to own the full request lifecycle — routing, loaders, rendering. Rather than fighting that by splitting it apart, we give it the whole lifecycle inside the worker. The worker IS a React Router app. Loaders call RPC to get data from the main process. From React Router's perspective, it's just async functions that return data.
+
+```typescript
+// Totally normal React Router loader — RPC is invisible
+export async function loader({ params }: Route.LoaderArgs) {
+  const post = await rpc.getPostBySlug(params.slug)
+  return { post }
+}
+```
+
+The route config exists in both the worker (for server rendering) and the client (for hydration and navigation). React Router handles this — shared route definitions are its core feature.
 
 ## Why RSC Wins
 
 - The "hole-in-the-middle" pattern (server-rendered children inside client components) is a first-class, stable feature. No other framework has this solved.
-- Three-tier rendering (static/server/client) maps 1:1 to RSC's component model — it's what RSC was designed for.
+- Three-tier rendering (static/server/client) maps 1:1 to RSC's component model.
 - React Router v7 provides ~7,500 lines of infrastructure for free (streaming SSR, Flight protocol, selective hydration, routing, data loaders, error boundaries, HMR, build tooling).
-- We write ~1,200 lines of domain code. Leverage ratio of 6:1.
+
+## Why a Worker
+
+- **Security boundary** — plugins and themes render in the worker, which has restricted Deno permissions. No filesystem, no database, no unrestricted network.
+- **Hot reload** — change routes or templates, restart only the worker. Main process stays up. Database, auth, sessions unaffected.
+- **Future scaling** — worker pool for concurrent rendering under load. Same architecture, multiple instances.
 
 ## Alternatives Rejected
 
-**Astro**: Islands are independent, not composable. Can't nest server content inside client wrappers. Server Islands are top-level deferred fetches, not composable children.
+**React Router as the main server**: No separation between data and rendering. Plugins could access the database directly. No hot reload of rendering without restarting everything.
 
-**SvelteKit**: No per-component selective hydration — page-level all-or-nothing. Would need community packages (`sveltekit-islands`) for partial hydration. Async SSR still experimental (Svelte 5.36+). The "hole-in-the-middle" pattern has no clean equivalent.
+**Custom RSC server (no React Router)**: ~1,000-1,200 lines to rebuild what React Router provides. The routing, data loading, error boundaries, and client hydration coordination are genuinely hard problems already solved.
 
-**SolidJS/SolidStart**: `unstable_island` is experimental. Server components not shipped in SolidStart 1.0. The composition story for mixed server/client rendering isn't production-ready. Fine-grained reactivity advantages matter less for a content-rendering system where most blocks are static.
+**Astro**: Islands are independent, not composable. Can't nest server content inside client wrappers.
 
-**Qwik**: Resumability (O(1) startup) is compelling for large block trees, but locks you into a small ecosystem. All state must be serializable. No multi-framework composition. Solves a different problem than ours.
+**SvelteKit**: No per-component selective hydration. The "hole-in-the-middle" pattern has no clean equivalent.
 
-**Web Components + Declarative Shadow DOM**: The only truly framework-agnostic option, and DSD now works cross-browser. But no built-in streaming SSR, Shadow DOM creates styling challenges for content blocks, and slot-based composition is more limited than RSC children.
+**SolidJS/SolidStart**: Server components not production-ready.
 
-## What React Router v7 Provides
+## Stack
 
-- RSC rendering engine (Flight protocol, streaming, hydration)
-- File-based routing with URL params
-- Server-side data loaders
-- Error boundaries
-- Streaming SSR via Suspense
-- Selective hydration (only client components)
-- Code splitting (automatic for client components)
-- Vite-based build tooling with HMR
-- TypeScript-first
+- **Runtime**: Deno (main process + worker)
+- **Framework**: React 19 + React Router v7 (in worker)
+- **Build**: Vite + @vitejs/plugin-rsc
+- **Database**: SQLite (main process only)
+- **Language**: TypeScript

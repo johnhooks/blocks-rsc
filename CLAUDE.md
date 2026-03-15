@@ -1,48 +1,20 @@
 # blocks-rsc
 
-A modern block-based content system built on React Server Components. Inspired by WordPress Gutenberg's block model, but architecturally independent.
-
-## What
-
-A rendering engine that takes a JSON tree of typed blocks and renders them via React 19 + React Router v7 with RSC. Blocks are categorized into three tiers:
-
-- **Static blocks** (paragraph, heading, image) — Server Components, zero JS to client
-- **Server blocks** (user-profile, recent-posts) — Async Server Components, fetch data during render, zero JS to client
-- **Client blocks** (counter, tabs, form) — Client Components, selectively hydrate with only their JS
-
-Blocks nest arbitrarily. Interactive client blocks can wrap server-rendered content via RSC's "hole-in-the-middle" composition pattern.
+A reimagined blog engine inspired by WordPress. Takes the best ideas — blocks, taxonomies, template hierarchy — and rebuilds them on React Server Components with a writing-first philosophy.
 
 ## Why
 
-RSC is the only framework where the block composition problem is fully solved — server-rendered children inside client component wrappers, streaming SSR via Suspense, and selective hydration are all first-class features. React Router v7 provides the infrastructure (routing, data loading, streaming, bundling) so we focus on the block system itself.
+WordPress started as a blog and became a page builder. Gutenberg's block editor is too complex for writing — it solves code-free web design at the cost of the blogging experience. The block *concept* is right. The implementation is overengineered for what a blog needs.
 
-## Block Format
+This project asks: what if WordPress had stayed true to blogging but got modern rendering architecture?
 
-Blocks are JSON. HTML is only a rendered output, never a source format.
+## How
 
-```json
-{
-  "type": "form",
-  "props": { "action": "/submit" },
-  "children": [
-    { "type": "heading", "props": { "level": 2, "content": "Sign Up" } },
-    { "type": "user-profile", "props": { "userId": "123" } },
-    { "type": "text-input", "props": { "name": "email", "required": true } }
-  ]
-}
-```
+Two-process Deno architecture. Main process owns data (SQLite, auth, REST API). Render worker runs React Router v7 with RSC, fetches data via RPC, streams rendered output back. Blocks are JSON (type, props, children) — HTML is only rendered output. Themes are JSON block templates + CSS. Plugins run in the render worker as React components.
 
-All data lives in props. Components render entirely from props. Single source of truth.
+## Reference Projects
 
-## Key Docs
-
-- `docs/framework-choice.md` — Why React RSC, alternatives evaluated
-- `docs/block-format.md` — JSON block format, props-as-source-of-truth, theme templates
-- `docs/rendering-model.md` — Three-tier rendering, RSC composition, BlockRenderer
-- `docs/gutenberg-inspiration.md` — What we keep/drop from Gutenberg
-
-## Stack
-
-- React 19 + React Router v7 (RSC)
-- TypeScript
-- Vite (via React Router)
+- `~/Projects/wordpress-1.0-platinum` — Original WordPress 1.0 source (the roots)
+- `~/Projects/wordpress-develop` — Modern WordPress (schema, patterns, 20 years of evolution)
+- `~/Projects/heidelberg` — Prior Go-based WordPress reimagination (repository patterns, auth, block parser)
+- `~/Projects/blog` — RSC/Flight/Fizz research and architectural writing

@@ -1,0 +1,22 @@
+# Rust
+target/
+Cargo.lock
+
+# Deno
+deno.lock
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# Environment
+.env
+.env.*
+!.env.example
